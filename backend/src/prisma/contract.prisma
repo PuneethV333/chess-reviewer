@@ -1,0 +1,85 @@
+// use prisma-8
+
+enum GamePlatform {
+  @@type("pg/text@1")
+  LICHESS    = "lichess"
+  CHESS_COM  = "chesscom"
+}
+
+enum GameResult {
+  @@type("pg/text@1")
+  WHITE_WON = "white_won"
+  BLACK_WON = "black_won"
+  DRAW      = "draw"
+  UNKNOWN   = "unknown"
+}
+
+enum PlayerColor {
+  @@type("pg/text@1")
+  WHITE = "white"
+  BLACK = "black"
+}
+
+enum ReviewStatus {
+  @@type("pg/text@1")
+  PENDING   = "pending"
+  RUNNING   = "running"
+  COMPLETED = "completed"
+  FAILED    = "failed"
+}
+
+model User {
+  id               Uuid    @id @onCreate(uuid(7))
+  email            String  @unique
+  username         String  @unique
+  displayName      String?
+  passwordHash     String?
+  lichessUsername  String?
+  chesscomUsername String?
+  createdAt        temporal.CreatedAt
+  updatedAt        temporal.UpdatedAt
+
+  games Game[]
+}
+
+model Game {
+  id          Uuid         @id @onCreate(uuid(7))
+  userId      Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    GamePlatform
+  externalId  String
+  pgn         String
+  white       String
+  black       String
+  result      GameResult   @default(UNKNOWN)
+  userColor   PlayerColor?
+  timeControl String?
+  opening     String?
+  playedAt    DateTime?
+  createdAt   temporal.CreatedAt
+  updatedAt   temporal.UpdatedAt
+
+  review Review?
+
+  @@unique([userId, platform, externalId])
+  @@index([userId, playedAt])
+}
+
+model Review {
+  id           Uuid         @id @onCreate(uuid(7))
+  gameId       Uuid         @unique
+  game         Game         @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  status       ReviewStatus @default(PENDING)
+  engine       String?
+  depth        Int?
+  accuracy     Float?
+  blunders     Int          @default(0)
+  mistakes     Int          @default(0)
+  inaccuracies Int          @default(0)
+  summary      String?
+  analysis     Json(storage: jsonb)?
+  createdAt    temporal.CreatedAt
+  updatedAt    temporal.UpdatedAt
+
+  @@index([status, createdAt])
+}
